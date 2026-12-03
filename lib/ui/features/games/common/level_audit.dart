@@ -5,6 +5,7 @@ import '../mahjong_solitaire/engine/layered_board.dart';
 import '../sokoban/sokoban_analysis.dart';
 import '../sokoban/sokoban_engine.dart';
 import '../water_sort/water_sort_levels.dart';
+import 'generator_audits.dart';
 import 'level_kit.dart';
 
 /// Result of checking one level.
@@ -39,7 +40,7 @@ AuditStatus _fromSolve(Solvability s) => switch (s) {
 /// game, add a function here that builds each level (numbered and random) and
 /// checks it with the game's solver. Run with
 /// `flutter test test/games/level_audit_test.dart`.
-final Map<String, List<AuditEntry> Function(int randomSeeds)> levelAudits = {
+final Map<String, List<AuditEntry> Function(int randomSeeds)> _levelAudits = {
   'water_sort': (randomSeeds) {
     final out = <AuditEntry>[];
     void check(String name, WaterSortLevel level) {
@@ -119,3 +120,7 @@ final Map<String, List<AuditEntry> Function(int randomSeeds)> levelAudits = {
     return out;
   },
 };
+
+/// Every audit: the level-kit games above plus [generatorAudits].
+Map<String, List<AuditEntry> Function(int)> get levelAudits =>
+    {..._levelAudits, ...generatorAudits};
