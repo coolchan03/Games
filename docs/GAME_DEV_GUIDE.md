@@ -343,3 +343,27 @@ The rule is the same everywhere: report a trap only when it is *proven*.
 Settings > Backup saves/loads progress as a `.json` file (share sheet on phones
 and macOS, a save dialog on Windows/Linux, a download on the web) in addition to
 copy/paste. See `lib/utils/backup_file.dart`.
+
+## Build-time guarantee that generated puzzles are possible
+
+CI runs `flutter test` before every web build and on every pull request, and
+three tests make that a gate:
+
+1. `test/games/generation_manifest_test.dart` - every registered game must be
+   classified in `lib/data/generation_manifest.dart` as `puzzle` (could be
+   generated impossible), `task` (every trial has an answer by construction) or
+   `competitive` (opponents/rules, no levels). Adding a game without an entry
+   fails the build.
+2. The same test counts puzzles that have no audit yet (`pendingAuditBudget`).
+   The number can only go down: add an audit, then lower the constant.
+3. `test/games/level_audit_test.dart` runs every audit in `levelAudits`
+   (`level_audit.dart` for kit-based games, `generator_audits.dart` for engines
+   that return a hidden solution). It generates many puzzles per game and checks
+   each against the game's real win rule or a solver; a puzzle proven
+   impossible fails the build.
+
+To add a puzzle game: generate from a hidden solution (or reverse moves from the
+solved state), expose the win check, add an entry to `generatorAudits`, and
+register the game in the manifest. See Hitori or Fillomino for the smallest
+examples. Games with no testable engine (Gokigen Naname, Kakurasu Sums, Masyu
+keep generation inside the screen) first need it moved into an `*_engine.dart`.

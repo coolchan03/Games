@@ -4,7 +4,17 @@ class SlidePuzzleEngine {
   static const int size = 4; // 4x4 grid
   final Random _random = Random();
 
+  /// A shuffled board that is reachable from solved (it is built only from
+  /// legal slides) and never already solved.
   List<int> generateSolvableBoard() {
+    var board = _shuffled();
+    while (isSolved(board)) {
+      board = _shuffled();
+    }
+    return board;
+  }
+
+  List<int> _shuffled() {
     // Start with a solved board: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0]
     List<int> board = List.generate(size * size - 1, (i) => i + 1)..add(0);
 

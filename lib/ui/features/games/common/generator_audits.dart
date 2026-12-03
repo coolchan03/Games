@@ -1,6 +1,11 @@
 import 'dart:math';
 
 import '../binary_puzzle/binary_puzzle_engine.dart';
+import '../bridges/bridges_engine.dart';
+import '../crown/crown_engine.dart';
+import '../fillomino/fillomino_engine.dart';
+import '../kakuro/kakuro_engine.dart';
+import '../kenken/kenken_engine.dart';
 import '../futoshiki/futoshiki_engine.dart';
 import '../hitori/hitori_engine.dart';
 import '../klotski/klotski_engine.dart';
@@ -98,6 +103,100 @@ Map<String, List<AuditEntry> Function(int n)> generatorAudits = {
               }
             }
             return true;
+          }),
+      ],
+  'fillomino': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('fillomino', 'puzzle #$i', () {
+            final level = FillominoEngine().generateLevel(size: 4 + i % 3);
+            final grid = (level['grid'] as List).map((r) => List<int>.from(r as List)).toList();
+            final solution = (level['solution'] as List).map((r) => List<int>.from(r as List)).toList();
+            // The givens must agree with the solution, and the solution must win.
+            for (var r = 0; r < grid.length; r++) {
+              for (var c = 0; c < grid.length; c++) {
+                if (grid[r][c] != 0 && grid[r][c] != solution[r][c]) return false;
+              }
+            }
+            return FillominoEngine.checkVictoryWrapper({'grid': solution});
+          }),
+      ],
+  'crown': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('crown', 'board #$i', () {
+            final b = CrownEngine().generateBoard();
+            return CrownEngine().isWin(b.size, b.regions, b.solution);
+          }),
+      ],
+  'bridges': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('bridges', 'board #$i', () {
+            final engine = BridgesEngine();
+            final b = engine.generateBoard(size: 6 + i % 3);
+            return engine.isSolved(b, b.solution);
+          }),
+      ],
+  'kakuro': (_) => [
+        for (var l = 1; l <= 20; l++)
+          _run('kakuro', 'level $l', () {
+            final level = KakuroEngine.campaignLevel(l);
+            return KakuroEngine.countSolutions(level, limit: 2) == 1;
+          }),
+      ],
+  'kenken': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('kenken', 'puzzle #$i', () {
+            final level = KenKenEngine().generatePuzzle(size: 4 + i % 2);
+            final size = level['size'] as int;
+            final s = (level['solution'] as List).map((r) => List<int>.from(r as List)).toList();
+            for (var k = 0; k < size; k++) {
+              if (s[k].toSet().length != size) return false;
+              if ({for (var r = 0; r < size; r++) s[r][k]}.length != size) return false;
+            }
+            // Each cage's target must be what the solution actually gives.
+            for (final cage in level['cageData'] as List) {
+              final cells = (cage['cells'] as List).cast<dynamic>();
+              // Cage cells are Point(x = column, y = row).
+              final vals = [for (final p in cells) s[(p as dynamic).y as int][(p as dynamic).x as int]];
+              final op = cage['op'] as String;
+              final target = cage['target'] as int;
+              final ok = switch (op) {
+                '' => vals.length == 1 && vals[0] == target,
+                '+' => vals.reduce((a, b) => a + b) == target,
+                '×' => vals.reduce((a, b) => a * b) == target,
+                '-' => (vals[0] - vals[1]).abs() == target,
+                '÷' => (vals[0] ~/ vals[1] == target && vals[0] % vals[1] == 0) ||
+                    (vals[1] ~/ vals[0] == target && vals[1] % vals[0] == 0),
+                _ => false,
+              };
+              if (!ok) return false;
+            }
+            return true;
+          }),
+      ],
+  'binary_puzzle': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('binary_puzzle', 'board #$i', () {
+            final engine = BinaryPuzzleEngine();
+            final board = engine.generateBoard(size: 4 + 2 * (i % 2));
+            final grid = [for (final row in board.grid) [...row]];
+            // Independent backtracking solver; the engine's own validator is
+            // the win rule.
+            bool fill(int idx) {
+              if (idx == board.size * board.size) {
+                return engine.isCompleteAndValid(grid, board.size);
+              }
+              final r = idx ~/ board.size, c = idx % board.size;
+              if (grid[r][c] != null) return fill(idx + 1);
+              for (final v in [0, 1]) {
+                grid[r][c] = v;
+                final bad = engine.getInvalidCells(grid, board.size).any((row) => row.any((b) => b));
+                if (!bad && fill(idx + 1)) return true;
+              }
+              grid[r][c] = null;
+              return false;
+            }
+
+            return fill(0);
           }),
       ],
   'slitherlink': (n) => [
