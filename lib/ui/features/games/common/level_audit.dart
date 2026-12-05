@@ -30,7 +30,7 @@ class AuditEntry {
   final String detail;
 }
 
-AuditStatus _fromSolve(Solvability s) => switch (s) {
+AuditStatus fromSolve(Solvability s) => switch (s) {
       Solvability.solvable => AuditStatus.proven,
       Solvability.unknown => AuditStatus.unverified,
       Solvability.unsolvable => AuditStatus.impossible,
@@ -45,7 +45,7 @@ final Map<String, List<AuditEntry> Function(int randomSeeds)> _levelAudits = {
     final out = <AuditEntry>[];
     void check(String name, WaterSortLevel level) {
       final r = solveDepthFirst(WaterSortPuzzle(), level.tubes, maxNodes: 60000);
-      out.add(AuditEntry('water_sort', name, _fromSolve(r.status)));
+      out.add(AuditEntry('water_sort', name, fromSolve(r.status)));
     }
 
     for (var l = 1; l <= WaterSortLevels.count; l++) {
@@ -113,7 +113,7 @@ final Map<String, List<AuditEntry> Function(int randomSeeds)> _levelAudits = {
         out.add(AuditEntry(
             'sokoban',
             '${['easy', 'medium', 'hard'][d]} $l',
-            trappedAtStart ? AuditStatus.impossible : _fromSolve(r.status),
+            trappedAtStart ? AuditStatus.impossible : fromSolve(r.status),
             trappedAtStart ? 'starts in a deadlock' : ''));
       }
     }

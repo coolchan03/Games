@@ -13,7 +13,15 @@ import '../detective_casebook/casebook_engine.dart';
 import '../dominosa/dominosa_engine.dart';
 import '../hue_sort/hue_sort_engine.dart';
 import '../kurodoko/kurodoko_engine.dart';
+import '../alphabet_sudoku/alphabet_sudoku_engine.dart';
+import '../lighthouses/lighthouses_engine.dart';
+import '../magnets/magnets_engine.dart';
 import '../math_path/math_path_engine.dart';
+import '../path_finder/path_finder_engine.dart';
+import '../peg_solitaire/peg_solitaire_engine.dart';
+import '../rotating_maze/rotating_maze_engine.dart';
+import '../tower_of_london/tower_of_london_engine.dart';
+import '../tapa/tapa_engine.dart';
 import '../missing_operator/missing_operator_engine.dart';
 import '../signpost/signpost_engine.dart';
 import '../sum_snake/sum_snake_engine.dart';
@@ -445,6 +453,143 @@ Map<String, List<AuditEntry> Function(int n)> generatorAudits = {
             return false;
           }),
       ],
+  'tapa': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('tapa', 'puzzle #$i', () {
+            final p = TapaEngine.generatePuzzle(size: 5 + i % 3);
+            for (var r = 0; r < p.size; r++) {
+              for (var c = 0; c < p.size; c++) {
+                p.grid[r][c].state = p.solutionBlack[r][c] ? TapaCellState.black : TapaCellState.white;
+              }
+            }
+            return TapaEngine.isSolved(p.grid, p.size);
+          }),
+      ],
+  'magnets': (n) => [
+        for (var i = 0; i < n ~/ 2; i++)
+          _run('magnets', 'puzzle #$i', () {
+            final level = MagnetsEngine().generateLevel(rows: 4, cols: 4 + i % 2);
+            final dominoes = (level['dominoes'] as List)
+                .map((d) => (d as List).map((c) => List<int>.from(c as List)).toList())
+                .toList();
+            // Every domino is +-, -+ or blank: try all assignments.
+            final states = List.filled(dominoes.length, 0);
+            bool search(int k) {
+              if (k == states.length) {
+                return MagnetsEngine.checkVictoryWrapper({
+                  'dominoes': dominoes,
+                  'states': List<int>.of(states),
+                  'rowPos': level['rowPos'],
+                  'rowNeg': level['rowNeg'],
+                  'colPos': level['colPos'],
+                  'colNeg': level['colNeg'],
+                });
+              }
+              for (var v = 0; v < 3; v++) {
+                states[k] = v;
+                if (search(k + 1)) return true;
+              }
+              return false;
+            }
+
+            return search(0);
+          }),
+      ],
+  'alphabet_sudoku': (n) => [
+        for (var i = 0; i < n ~/ 2; i++)
+          _run('alphabet_sudoku', 'puzzle #$i', () {
+            final engine = AlphabetSudokuEngine(size: i.isEven ? 4 : 6);
+            final puzzle = engine.createPuzzle(engine.generateBoard());
+            final b = [for (final row in puzzle) [...row]];
+            final size = engine.size;
+            // Cells are 0 when empty; the given ones must be consistent and
+            // the grid must be completable under the engine's own rule.
+            bool fill(int idx) {
+              if (idx == size * size) return true;
+              final r = idx ~/ size, c = idx % size;
+              if (b[r][c] != 0) return fill(idx + 1);
+              for (var v = 1; v <= size; v++) {
+                if (!engine.isValid(b, r, c, v)) continue;
+                b[r][c] = v;
+                if (fill(idx + 1)) return true;
+              }
+              b[r][c] = 0;
+              return false;
+            }
+
+            return fill(0);
+          }),
+      ],
+  'lighthouses': (n) => [
+        for (var i = 0; i < n ~/ 2; i++)
+          _run('lighthouses', 'puzzle #$i', () {
+            final level = LighthousesEngine().generateLevel();
+            final clues = (level['clues'] as List).map((r) => List<int?>.from(r as List)).toList();
+            final size = clues.length;
+            final ships = List.generate(size, (_) => List.filled(size, false));
+            final cells = [
+              for (var r = 0; r < size; r++)
+                for (var c = 0; c < size; c++)
+                  if (clues[r][c] == null) (r, c)
+            ];
+            bool search(int k) {
+              if (k == cells.length) {
+                return LighthousesEngine.checkVictoryWrapper({'clues': clues, 'ships': ships});
+              }
+              final (r, c) = cells[k];
+              for (final v in [false, true]) {
+                ships[r][c] = v;
+                if (search(k + 1)) return true;
+              }
+              ships[r][c] = false;
+              return false;
+            }
+
+            return cells.length <= 22 && search(0);
+          }),
+      ],
+  'path_finder': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('path_finder', 'level #$i', () {
+            // The level *is* the path to retrace: it must be continuous,
+            // self-avoiding, on the board, and accepted by the win rule.
+            final engine = PathFinderEngine();
+            final path = engine.generateLevel();
+            if (path.length < 10 || path.toSet().length != path.length) return false;
+            for (var k = 0; k < path.length; k++) {
+              final p = path[k];
+              if (p.x < 0 || p.y < 0 || p.x >= engine.size || p.y >= engine.size) return false;
+              if (k > 0 && (p.x - path[k - 1].x).abs() + (p.y - path[k - 1].y).abs() != 1) return false;
+            }
+            return engine.isLevelComplete(List.of(path), path);
+          }),
+      ],
+  'rotating_maze': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('rotating_maze', 'maze #$i', () {
+            final m = RotatingMazeEngine().generateLevel();
+            // Rotating the board never changes which squares connect.
+            return _gridReachable(m.grid, m.startR, m.startC, m.exitR, m.exitC);
+          }),
+      ],
+  'tower_of_london': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('tower_of_london', 'puzzle #$i', () {
+            final engine = TowerOfLondonEngine();
+            final p = engine.generatePuzzle();
+            // solve() is a breadth-first search: a positive count is a proof.
+            return engine.solve(p['start']!, p['target']!) >= 1;
+          }),
+      ],
+  'peg_solitaire': (_) => [
+        for (var l = 1; l <= PegLevels.specs.length; l++)
+          () {
+            final base = PegLevels.build(l);
+            final work = PegLevels.build(l);
+            final r = solveDepthFirst(_PegPuzzle(work), List<bool>.of(base.pegs), maxNodes: 150000);
+            return AuditEntry('peg_solitaire', 'level $l', fromSolve(r.status));
+          }(),
+      ],
   'slitherlink': (n) => [
         for (var i = 0; i < n; i++)
           _run('slitherlink', 'puzzle #$i', () {
@@ -617,6 +762,37 @@ class _BlockEscapePuzzle extends SearchPuzzle<List<Block>> {
       for (final (dx, dy) in steps) {
         if (!engine.canMoveTo(b, b.x + dx, b.y + dy, s)) continue;
         yield [...s]..[i] = b.copyWith(x: b.x + dx, y: b.y + dy);
+      }
+    }
+  }
+}
+
+/// Peg Solitaire positions (which holes hold a peg); goal: a single peg left.
+class _PegPuzzle extends SearchPuzzle<List<bool>> {
+  _PegPuzzle(this.board);
+  final PegBoard board;
+  @override
+  String key(List<bool> s) => s.map((b) => b ? '1' : '0').join();
+  @override
+  bool isGoal(List<bool> s) => s.where((p) => p).length == 1;
+  @override
+  Iterable<List<bool>> successors(List<bool> s) sync* {
+    // The board is shared and the consumer expands children between our
+    // yields, so restore this position before every query.
+    void restore() {
+      for (var i = 0; i < s.length; i++) {
+        board.pegs[i] = s[i];
+      }
+    }
+
+    for (var from = 0; from < s.length; from++) {
+      if (!s[from]) continue;
+      restore();
+      final targets = board.targets(from);
+      for (final to in targets) {
+        restore();
+        board.move(from, to);
+        yield List<bool>.of(board.pegs);
       }
     }
   }

@@ -10,7 +10,7 @@ import 'package:puzzle/ui/features/games/hitori/hitori_engine.dart';
 ///  * the number of puzzles still waiting for an audit can only go down.
 ///
 /// Lower [pendingAuditBudget] whenever you add an audit in `levelAudits`.
-const int pendingAuditBudget = 63;
+const int pendingAuditBudget = 55;
 
 void main() {
   final ids = {for (final g in allGamesMetadata) g.id};
