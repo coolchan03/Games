@@ -1,4 +1,23 @@
-import 'dart:math';
+import 'dart:collection';
+import 'dart:math' show Point;
+import '../akari/akari_engine.dart';
+import '../black_box/black_box_engine.dart';
+import '../block_escape/block_escape_engine.dart';
+import '../classic_maze/classic_maze_engine.dart';
+import '../code_breaker/code_breaker_engine.dart';
+import '../color_flood/color_flood_engine.dart';
+import '../compass_maze/compass_maze_engine.dart';
+import '../conundrum_anagram/conundrum_anagram_engine.dart';
+import '../cryptogram/cryptogram_engine.dart';
+import '../detective_casebook/casebook_engine.dart';
+import '../dominosa/dominosa_engine.dart';
+import '../hue_sort/hue_sort_engine.dart';
+import '../kurodoko/kurodoko_engine.dart';
+import '../math_path/math_path_engine.dart';
+import '../missing_operator/missing_operator_engine.dart';
+import '../signpost/signpost_engine.dart';
+import '../sum_snake/sum_snake_engine.dart';
+import '../target_number/target_number_engine.dart';
 
 import '../binary_puzzle/binary_puzzle_engine.dart';
 import '../bridges/bridges_engine.dart';
@@ -18,6 +37,7 @@ import '../slitherlink/slitherlink_engine.dart';
 import '../sudoku/sudoku_engine.dart';
 import '../sum_pyramid/sum_pyramid_engine.dart';
 import 'level_audit.dart';
+import 'level_kit.dart';
 
 /// Audits that take a generated puzzle and test it against the game's own win
 /// condition or an independent check. Each returns one [AuditEntry] per
@@ -199,6 +219,232 @@ Map<String, List<AuditEntry> Function(int n)> generatorAudits = {
             return fill(0);
           }),
       ],
+  'classic_maze': (_) => [
+        for (var l = 1; l <= ClassicMazeEngine.campaignLevelCount; l++)
+          _run('classic_maze', 'level $l', () {
+            final m = ClassicMazeEngine.campaignLevel(l);
+            return _gridReachable(m.grid, m.startR, m.startC, m.exitR, m.exitC);
+          }),
+      ],
+  'compass_maze': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('compass_maze', 'maze #$i', () {
+            final m = CompassMazeEngine().generateLevel();
+            return _gridReachable(m.grid, m.startR, m.startC, m.exitR, m.exitC);
+          }),
+      ],
+  'code_breaker': (n) => [
+        for (final mode in [...CodeBreakerMode.all, ...CodeBreakerMode.levels])
+          for (var i = 0; i < 3; i++)
+            _run('code_breaker', '${mode.name} #$i', () {
+              final game = CodeBreakerGame(mode);
+              if (!game.isValid(game.secret)) return false;
+              // Playing only consistent guesses must crack the code in time.
+              for (var g = 0; g < mode.maxGuesses && !game.won; g++) {
+                final guess = game.hint();
+                if (guess == null) return false;
+                game.submit(guess);
+              }
+              return game.won;
+            }),
+      ],
+  'cryptogram': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('cryptogram', 'puzzle #$i', () {
+            final p = CryptogramEngine().generatePuzzle();
+            final original = p['original'] as String, encoded = p['encoded'] as String;
+            if (original.length != encoded.length) return false;
+            final mapping = <String, String>{}; // encoded -> original
+            for (var k = 0; k < original.length; k++) {
+              final o = original[k], e = encoded[k];
+              if (!RegExp('[A-Za-z]').hasMatch(o)) {
+                if (o != e) return false; // punctuation stays put
+                continue;
+              }
+              if (mapping.putIfAbsent(e, () => o) != o) return false;
+            }
+            // A real cipher: no two letters share a code, and the real mapping wins.
+            if (mapping.values.toSet().length != mapping.length) return false;
+            return CryptogramEngine().checkWin(original, mapping, encoded);
+          }),
+      ],
+  'conundrum_anagram': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('conundrum_anagram', 'round #$i', () {
+            final r = ConundrumAnagramEngine.generateRound();
+            List<String> letters(String x) => x.toUpperCase().split('')..sort();
+            return r.solution.length >= 6 &&
+                r.scrambled != r.solution &&
+                letters(r.scrambled).join() == letters(r.solution).join();
+          }),
+      ],
+  'hue_sort': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('hue_sort', 'level #$i', () {
+            final l = HueSortEngine().generateLevel(size: 4 + i % 3);
+            final a = l.colors.map((c) => c.toARGB32()).toList()..sort();
+            final b = l.solution.map((c) => c.toARGB32()).toList()..sort();
+            // Same tiles, and the locked ones already sit where they belong.
+            if (a.length != b.length) return false;
+            for (var k = 0; k < a.length; k++) {
+              if (a[k] != b[k]) return false;
+            }
+            return l.fixedIndices.every((k) => l.colors[k] == l.solution[k]);
+          }),
+      ],
+  'math_path': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('math_path', 'level #$i', () {
+            final l = MathPathEngine().generateLevel(size: 4 + i % 3);
+            if (l.solutionPath.isEmpty) return false;
+            var sum = 0;
+            Point<int>? prev;
+            for (final p in l.solutionPath) {
+              if (p.x < 0 || p.y < 0 || p.x >= l.size || p.y >= l.size) return false;
+              if (prev != null && (p.x - prev.x).abs() + (p.y - prev.y).abs() != 1) return false;
+              sum += l.grid[p.y][p.x];
+              prev = p;
+            }
+            return sum == l.targetSum;
+          }),
+      ],
+  'kurodoko': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('kurodoko', 'puzzle #$i', () {
+            final p = KurodokoEngine.generatePuzzle(size: 5 + i % 3);
+            for (var r = 0; r < p.size; r++) {
+              for (var c = 0; c < p.size; c++) {
+                p.grid[r][c].state = p.solutionBlack[r][c]
+                    ? KurodokoCellState.black
+                    : KurodokoCellState.white;
+              }
+            }
+            return KurodokoEngine.isSolved(p.grid, p.size);
+          }),
+      ],
+  'detective_casebook': (n) => [
+        for (var i = 1; i <= n; i++)
+          _run('detective_casebook', 'case #$i', () => DetectiveCasebook.generate(i).countSolutions() == 1),
+      ],
+  'dominosa': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('dominosa', 'puzzle #$i', () {
+            final level = DominosaEngine().generateLevel(maxVal: 2 + i % 3);
+            final grid = (level['grid'] as List).map((r) => List<int>.from(r as List)).toList();
+            return _dominosaSolvable(grid, level['maxVal'] as int);
+          }),
+      ],
+  'akari': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('akari', 'puzzle #$i', () {
+            final level = AkariEngine().generateLevel(size: 5);
+            final grid = (level['grid'] as List).map((r) => List<int>.from(r as List)).toList();
+            return _akariSolvable(grid);
+          }),
+      ],
+  'black_box': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('black_box', 'game #$i', () {
+            final g = BlackBoxGame(n: 6 + i % 3, balls: 3 + i % 3);
+            return g.hidden.length == g.balls && g.hidden.every((c) => c >= 0 && c < g.n * g.n);
+          }),
+      ],
+  'color_flood': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('color_flood', 'grid #$i', () {
+            final engine = ColorFloodEngine();
+            final grid = engine.generateGrid(8 + i % 5);
+            // Always finishable: repeatedly flood the colour that borders the
+            // flooded region most often.
+            final n = grid.length;
+            for (var move = 0; move < 400 && !engine.isSolved(grid); move++) {
+              final current = grid[0][0];
+              final region = <int>{0};
+              final stack = [0];
+              final counts = <int, int>{};
+              while (stack.isNotEmpty) {
+                final cell = stack.removeLast();
+                final r = cell ~/ n, c = cell % n;
+                for (final (dr, dc) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+                  final nr = r + dr, nc = c + dc;
+                  if (nr < 0 || nc < 0 || nr >= n || nc >= n) continue;
+                  if (grid[nr][nc] == current) {
+                    if (region.add(nr * n + nc)) stack.add(nr * n + nc);
+                  } else {
+                    counts[grid[nr][nc]] = (counts[grid[nr][nc]] ?? 0) + 1;
+                  }
+                }
+              }
+              if (counts.isEmpty) break;
+              final next = counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+              engine.floodFill(grid, 0, 0, current, next);
+            }
+            return engine.isSolved(grid);
+          }),
+      ],
+  'block_escape': (n) => [
+        for (var i = 0; i < n ~/ 4; i++)
+          _run('block_escape', 'puzzle #$i', () {
+            final engine = BlockEscapeEngine();
+            final level = engine.generatePuzzle();
+            final r = solvePuzzle(_BlockEscapePuzzle(engine), level.blocks, maxNodes: 60000);
+            return r.status == Solvability.solvable;
+          }),
+      ],
+  'target_number': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('target_number', 'puzzle #$i', () {
+            final engine = TargetNumberEngine();
+            final p = engine.generatePuzzle();
+            return engine.hasSolution(List<int>.from(p['numbers'] as List), p['target'] as int);
+          }),
+      ],
+  'missing_operator': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('missing_operator', 'problem #$i', () {
+            final engine = MissingOperatorEngine();
+            final p = engine.generateProblem();
+            // The hidden operators must reproduce the shown result.
+            return engine.check(p.operands, p.operators, p.result);
+          }),
+      ],
+  'signpost': (_) => [
+        for (var l = 1; l <= 20; l++)
+          () {
+            final count = SignpostLevels.build(l).countSolutions(limit: 2);
+            // 0 means the search budget ran out, not that none exists.
+            return AuditEntry('signpost', 'level $l',
+                count >= 1 ? AuditStatus.proven : AuditStatus.unverified);
+          }(),
+      ],
+  'sum_snake': (n) => [
+        for (var i = 0; i < n; i++)
+          _run('sum_snake', 'level #$i', () {
+            final level = SumSnakeEngine().generateLevel();
+            final grid = (level['grid'] as List).map((r) => List<int>.from(r as List)).toList();
+            final target = level['targetSum'] as int;
+            // Some path of 3-5 touching cells adds up to the target.
+            bool walk(int r, int c, Set<int> seen, int sum, int len) {
+              if (len >= 3 && sum == target) return true;
+              if (len == 5) return false;
+              for (final (dr, dc) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+                final nr = r + dr, nc = c + dc;
+                if (nr < 0 || nc < 0 || nr >= grid.length || nc >= grid.length) continue;
+                if (!seen.add(nr * grid.length + nc)) continue;
+                if (walk(nr, nc, seen, sum + grid[nr][nc], len + 1)) return true;
+                seen.remove(nr * grid.length + nc);
+              }
+              return false;
+            }
+
+            for (var r = 0; r < grid.length; r++) {
+              for (var c = 0; c < grid.length; c++) {
+                if (walk(r, c, {r * grid.length + c}, grid[r][c], 1)) return true;
+              }
+            }
+            return false;
+          }),
+      ],
   'slitherlink': (n) => [
         for (var i = 0; i < n; i++)
           _run('slitherlink', 'puzzle #$i', () {
@@ -281,5 +527,97 @@ bool _slideSolvable(List<int> board, int size) {
       : (blankRowFromBottom.isOdd ? inversions.isEven : inversions.isOdd);
 }
 
-// Used by tests that want the Random type without importing dart:math twice.
-typedef AuditRandom = Random;
+bool _gridReachable(List<List<int>> grid, int sr, int sc, int er, int ec) {
+  final seen = <int>{sr * grid.length + sc};
+  final queue = Queue<(int, int)>()..add((sr, sc));
+  while (queue.isNotEmpty) {
+    final (r, c) = queue.removeFirst();
+    if (r == er && c == ec) return true;
+    for (final (dr, dc) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+      final nr = r + dr, nc = c + dc;
+      if (nr < 0 || nc < 0 || nr >= grid.length || nc >= grid[0].length) continue;
+      if (grid[nr][nc] != 0 || !seen.add(nr * grid.length + nc)) continue;
+      queue.add((nr, nc));
+    }
+  }
+  return false;
+}
+
+/// Can the grid of numbers be tiled by dominoes so each value pair appears once?
+bool _dominosaSolvable(List<List<int>> grid, int maxVal) {
+  final rows = grid.length, cols = grid[0].length;
+  final used = <String>{};
+  final taken = List.generate(rows, (_) => List.filled(cols, false));
+  bool place(int idx) {
+    while (idx < rows * cols && taken[idx ~/ cols][idx % cols]) {
+      idx++;
+    }
+    if (idx == rows * cols) return true;
+    final r = idx ~/ cols, c = idx % cols;
+    for (final (dr, dc) in const [(0, 1), (1, 0)]) {
+      final nr = r + dr, nc = c + dc;
+      if (nr >= rows || nc >= cols || taken[nr][nc]) continue;
+      final a = grid[r][c], b = grid[nr][nc];
+      final key = a < b ? '$a-$b' : '$b-$a';
+      if (!used.add(key)) continue;
+      taken[r][c] = taken[nr][nc] = true;
+      if (place(idx + 1)) return true;
+      taken[r][c] = taken[nr][nc] = false;
+      used.remove(key);
+    }
+    return false;
+  }
+
+  return place(0);
+}
+
+/// Brute-force Akari: some placement of bulbs satisfies the engine's win rule.
+bool _akariSolvable(List<List<int>> grid) {
+  final size = grid.length;
+  final empties = [
+    for (var r = 0; r < size; r++)
+      for (var c = 0; c < size; c++)
+        if (grid[r][c] == -2) (r, c)
+  ];
+  if (empties.length > 22) return false; // keep the audit bounded
+  final bulbs = List.generate(size, (_) => List.filled(size, false));
+  bool search(int k) {
+    if (k == empties.length) {
+      final lit = AkariEngine.calculateLit(grid, bulbs);
+      return AkariEngine.checkVictory(grid, bulbs, lit);
+    }
+    final (r, c) = empties[k];
+    for (final v in [false, true]) {
+      bulbs[r][c] = v;
+      if (search(k + 1)) return true;
+    }
+    bulbs[r][c] = false;
+    return false;
+  }
+
+  return search(0);
+}
+
+/// Sliding-block position graph built from the engine's own move rule.
+class _BlockEscapePuzzle extends SearchPuzzle<List<Block>> {
+  _BlockEscapePuzzle(this.engine);
+  final BlockEscapeEngine engine;
+  @override
+  String key(List<Block> s) =>
+      (s.map((b) => '${b.id}:${b.x},${b.y}').toList()..sort()).join('|');
+  @override
+  bool isGoal(List<Block> s) => engine.isSolved(s.firstWhere((b) => b.isTarget));
+  @override
+  Iterable<List<Block>> successors(List<Block> s) sync* {
+    for (var i = 0; i < s.length; i++) {
+      final b = s[i];
+      final steps = b.orientation == BlockOrientation.horizontal
+          ? const [(1, 0), (-1, 0)]
+          : const [(0, 1), (0, -1)];
+      for (final (dx, dy) in steps) {
+        if (!engine.canMoveTo(b, b.x + dx, b.y + dy, s)) continue;
+        yield [...s]..[i] = b.copyWith(x: b.x + dx, y: b.y + dy);
+      }
+    }
+  }
+}

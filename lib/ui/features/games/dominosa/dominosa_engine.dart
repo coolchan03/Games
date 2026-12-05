@@ -21,18 +21,24 @@ class DominosaEngine {
     int cols = maxVal + 2;
     List<List<int>> grid = List.generate(rows, (_) => List.filled(cols, -1));
     
-    // Simple tiling (backtracking would be better but let's try a simple one)
-    // For maxVal=3, rows=4, cols=5. Total cells = 20. Dominoes = 10.
-    
-    // Tiling 4x5 with 10 dominoes:
-    // For now, let's use a fixed tiling and fill with random dominoes
-    List<List<List<int>>> tiling = [
-      [[0,0],[0,1]], [[0,2],[0,3]], [[0,4],[1,4]],
-      [[1,0],[1,1]], [[1,2],[1,3]],
-      [[2,0],[2,1]], [[2,2],[2,3]], [[2,4],[3,4]],
-      [[3,0],[3,1]], [[3,2],[3,3]]
-    ];
-    
+    // Tile the (maxVal+1) x (maxVal+2) board with dominoes: one of the two
+    // sides is always even, so a straight run of dominoes along it works for
+    // every size (the old fixed 4x5 layout broke any other maxVal).
+    final tiling = <List<List<int>>>[];
+    if (cols.isEven) {
+      for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c += 2) {
+          tiling.add([[r, c], [r, c + 1]]);
+        }
+      }
+    } else {
+      for (int c = 0; c < cols; c++) {
+        for (int r = 0; r < rows; r += 2) {
+          tiling.add([[r, c], [r + 1, c]]);
+        }
+      }
+    }
+
     for (int i = 0; i < dominoes.length; i++) {
       var d = dominoes[i];
       var pos = tiling[i];

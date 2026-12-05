@@ -13,6 +13,11 @@ enum GenerationKind {
   /// memory, recall and quiz drills). Covered by engine unit tests.
   task,
 
+  /// Luck decides the layout: a random deal can legitimately be unwinnable
+  /// (Klondike, Spider, dice games...), as players of the real game expect.
+  /// Nothing to prove; the rules engine is covered by its own tests.
+  luck,
+
   /// Played against opponents or the rules of the game itself; there is no
   /// level that can be impossible.
   competitive,
@@ -20,7 +25,7 @@ enum GenerationKind {
 
 const Map<String, GenerationKind> generationManifest = {
   'ab_reversal_oddball': GenerationKind.task,
-  'aces_up': GenerationKind.puzzle,
+  'aces_up': GenerationKind.luck,
   'action_sequence_recall': GenerationKind.task,
   'affix_factory': GenerationKind.task,
   'air_hockey': GenerationKind.competitive,
@@ -137,14 +142,14 @@ const Map<String, GenerationKind> generationManifest = {
   'five_card_draw': GenerationKind.competitive,
   'flanker_test': GenerationKind.task,
   'focus_tunnel': GenerationKind.task,
-  'forty_thieves': GenerationKind.puzzle,
+  'forty_thieves': GenerationKind.luck,
   'fraction_match': GenerationKind.task,
   'fraction_matcher': GenerationKind.task,
   'fractional_pizza': GenerationKind.task,
-  'freecell': GenerationKind.puzzle,
+  'freecell': GenerationKind.luck,
   'frequency_tap': GenerationKind.task,
   'futoshiki': GenerationKind.puzzle,
-  'game_2048': GenerationKind.puzzle,
+  'game_2048': GenerationKind.luck,
   'gear_rotation': GenerationKind.task,
   'gear_train_direction': GenerationKind.task,
   'ghost_tap': GenerationKind.task,
@@ -153,7 +158,7 @@ const Map<String, GenerationKind> generationManifest = {
   'go_game': GenerationKind.competitive,
   'go_no_go': GenerationKind.task,
   'gokigen_naname': GenerationKind.puzzle,
-  'golf_solitaire': GenerationKind.puzzle,
+  'golf_solitaire': GenerationKind.luck,
   'gomoku': GenerationKind.competitive,
   'goose_game': GenerationKind.competitive,
   'grammar_police': GenerationKind.task,
@@ -175,7 +180,7 @@ const Map<String, GenerationKind> generationManifest = {
   'kakuro': GenerationKind.puzzle,
   'kenken': GenerationKind.puzzle,
   'kings_corner': GenerationKind.competitive,
-  'klondike': GenerationKind.puzzle,
+  'klondike': GenerationKind.luck,
   'klotski': GenerationKind.puzzle,
   'kurodoko': GenerationKind.puzzle,
   'laser_link': GenerationKind.puzzle,
@@ -262,7 +267,7 @@ const Map<String, GenerationKind> generationManifest = {
   'phonetic_guess': GenerationKind.task,
   'pipes': GenerationKind.puzzle,
   'pixel_mimic': GenerationKind.task,
-  'poker_squares': GenerationKind.puzzle,
+  'poker_squares': GenerationKind.luck,
   'polyomino_tiling': GenerationKind.puzzle,
   'portmanteau_split': GenerationKind.task,
   'posner_spatial_cueing': GenerationKind.task,
@@ -270,7 +275,7 @@ const Map<String, GenerationKind> generationManifest = {
   'prime_gap_hunt': GenerationKind.task,
   'prime_hunter': GenerationKind.task,
   'probe_digit_span': GenerationKind.task,
-  'pyramid': GenerationKind.puzzle,
+  'pyramid': GenerationKind.luck,
   'pythagorean_triple_builder': GenerationKind.task,
   'quick_math': GenerationKind.task,
   'radical_roots': GenerationKind.task,
@@ -300,7 +305,7 @@ const Map<String, GenerationKind> generationManifest = {
   'shape_shifter': GenerationKind.task,
   'shell_game': GenerationKind.task,
   'shikaku': GenerationKind.puzzle,
-  'shut_the_box': GenerationKind.puzzle,
+  'shut_the_box': GenerationKind.luck,
   'signpost': GenerationKind.puzzle,
   'silent_letter_search': GenerationKind.task,
   'silhouette_match': GenerationKind.task,
@@ -319,7 +324,7 @@ const Map<String, GenerationKind> generationManifest = {
   'spatial_cabinet_memory': GenerationKind.task,
   'spatial_conflict': GenerationKind.task,
   'spelling_sprint': GenerationKind.task,
-  'spider': GenerationKind.puzzle,
+  'spider': GenerationKind.luck,
   'spoonerism_solver': GenerationKind.task,
   'spotlight_track': GenerationKind.task,
   'staircase_memory': GenerationKind.task,
